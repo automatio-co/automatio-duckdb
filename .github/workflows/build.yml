@@ -1,0 +1,56 @@
+name: Build and test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build
+    uses: duckdb/extension-ci-tools/.github/workflows/_extension_distribution.yml@v2.0-cyanoptera
+    with:
+      duckdb_version: v2.0.1
+      ci_tools_version: v2.0-cyanoptera
+      extension_name: automatio
+      exclude_archs: wasm_mvp;wasm_eh;wasm_threads
+
+  released-duckdb:
+    name: In the released DuckDB
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, arch: linux_amd64, asset: linux-amd64.tar.gz }
+          - { os: macos-latest, arch: osx_arm64, asset: osx-arm64.tar.gz }
+          - { os: windows-latest, arch: windows_amd64, asset: windows-amd64.zip }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: "*${{ matrix.arch }}*"
+          path: built
+      - name: Get DuckDB 2.0.1
+        run: |
+          curl -sSLfo duckdb-archive https://github.com/duckdb/duckdb/releases/download/v2.0.1/duckdb-cli-${{ matrix.asset }}
+          mkdir cli && if [[ "${{ matrix.asset }}" == *.zip ]]; then unzip -q duckdb-archive -d cli; else tar xzf duckdb-archive -C cli; fi
+          find built cli -type f
+      - name: Test
+        run: python test/run.py "$(find cli -type f -name 'duckdb*' | head -1)" "$(find built -name 'automatio*.duckdb_extension' | head -1)"
+
+  code-quality:
+    name: Format and lint
+    uses: duckdb/extension-ci-tools/.github/workflows/_extension_code_quality.yml@v2.0-cyanoptera
+    with:
+      duckdb_version: v2.0.1
+      ci_tools_version: v2.0-cyanoptera
+      extension_name: automatio
+      format_checks: format;tidy

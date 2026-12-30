@@ -1,0 +1,102 @@
+# name: test/sql/automatio.test
+# description: The parts of the extension that need no connection
+# group: [sql]
+
+# Before we load the extension, its functions do not exist
+statement error
+SELECT automatio_read('https://duckdb.org');
+----
+Catalog Error
+
+require automatio
+
+# A key is needed
+statement error
+SELECT automatio_read('https://duckdb.org');
+----
+Invalid Configuration Error: No Automatio API key
+
+statement error
+CREATE SECRET (TYPE automatio);
+----
+needs API_KEY
+
+# The key goes over https, or to this computer
+statement error
+CREATE SECRET (TYPE automatio, API_KEY 'test-key', API_URL 'http://example.com');
+----
+API_URL starts with https://
+
+statement ok
+CREATE SECRET web (TYPE automatio, API_KEY 'very-secret-text');
+
+# It is never shown
+query I
+SELECT count(*) FROM duckdb_secrets() WHERE name = 'web' AND secret_string LIKE '%very-secret-text%';
+----
+0
+
+query I
+SELECT count(*) FROM duckdb_secrets() WHERE name = 'web' AND secret_string LIKE '%api_key=redacted%';
+----
+1
+
+# NULL gives NULL without a call
+query IIIII
+SELECT automatio_read(NULL), automatio_search(NULL), automatio_screenshot(NULL), automatio_ask(NULL), automatio_start(NULL);
+----
+NULL	NULL	NULL	NULL	NULL
+
+query I
+SELECT automatio_task(NULL);
+----
+NULL
+
+statement error
+SELECT automatio_ask('  ');
+----
+the first argument is empty
+
+statement error
+FROM automatio_search('');
+----
+the search is empty
+
+# The limits stop a query before its first call
+statement error
+SELECT automatio_ask('Question ' || i) FROM range(11) t(i);
+----
+This query needs 11 agent tasks or more, and automatio_max_tasks allows 10
+
+statement ok
+SET automatio_max_calls = 2;
+
+statement error
+SELECT automatio_read('https://example.com/' || i) FROM range(3) t(i);
+----
+SET automatio_max_calls = 3
+
+statement error
+SET automatio_errors = 'maybe';
+----
+'fail' or 'null'
+
+# No connection when DuckDB may not open one
+statement ok
+SET enable_external_access = false;
+
+statement error
+SELECT automatio_read('https://example.com');
+----
+Permission Error
+
+# Every function has a description
+query I
+SELECT DISTINCT function_name FROM duckdb_functions() WHERE function_name LIKE 'automatio%' AND description IS NOT NULL ORDER BY ALL;
+----
+automatio_ask
+automatio_read
+automatio_screenshot
+automatio_search
+automatio_start
+automatio_task
