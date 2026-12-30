@@ -23,9 +23,10 @@ void AutomatioQueryState::QueryEnd() {
 //===--------------------------------------------------------------------===//
 // Secret
 //===--------------------------------------------------------------------===//
-static bool IsSafeUrl(const string &url) {
-	return StringUtil::StartsWith(url, "https://") || StringUtil::StartsWith(url, "http://127.0.0.1:") ||
-	       StringUtil::StartsWith(url, "http://localhost:");
+//! The tests talk to a stand-in on this computer. No other address gets the key.
+static bool IsLocalUrl(const string &url) {
+	const string local = "http://127.0.0.1:";
+	return StringUtil::StartsWith(url, local) && url.find_first_not_of("0123456789", local.size()) == string::npos;
 }
 
 static unique_ptr<BaseSecret> CreateAutomatioSecret(ClientContext &, CreateSecretInput &input) {
@@ -39,8 +40,8 @@ static unique_ptr<BaseSecret> CreateAutomatioSecret(ClientContext &, CreateSecre
 		throw InvalidInputException("An automatio secret needs API_KEY. Make a key at "
 		                            "https://automatio.ai/integrations?tab=api-keys");
 	}
-	if (secret->TryGetValue("api_url", value) && !IsSafeUrl(value.ToString())) {
-		throw InvalidInputException("API_URL starts with https://, or with http:// on this computer");
+	if (secret->TryGetValue("api_url", value) && !IsLocalUrl(value.ToString())) {
+		throw InvalidInputException("API_URL is for tests: http://127.0.0.1 with a port");
 	}
 	return std::move(secret);
 }

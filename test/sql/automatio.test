@@ -21,11 +21,11 @@ CREATE SECRET (TYPE automatio);
 ----
 needs API_KEY
 
-# The key goes over https, or to this computer
+# No other address gets the key; the tests use a stand-in on this computer
 statement error
-CREATE SECRET (TYPE automatio, API_KEY 'test-key', API_URL 'http://example.com');
+CREATE SECRET (TYPE automatio, API_KEY 'test-key', API_URL 'https://example.com');
 ----
-API_URL starts with https://
+API_URL is for tests
 
 statement ok
 CREATE SECRET web (TYPE automatio, API_KEY 'very-secret-text');
