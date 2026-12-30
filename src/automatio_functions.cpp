@@ -69,17 +69,14 @@ static vector<Work> CollectWork(DataChunk &args, const string &function, Automat
 	vector<Work> work;
 	unordered_map<string, idx_t> positions;
 	for (idx_t row = 0; row < args.size(); row++) {
+		if (args.data[0].GetValue(row).IsNull()) {
+			result.SetValue(row, Value(result.GetType()));
+			continue;
+		}
 		vector<string> arguments;
 		for (idx_t col = 0; col < args.ColumnCount(); col++) {
 			auto value = args.data[col].GetValue(row);
 			arguments.push_back(value.IsNull() ? string() : value.ToString());
-			if (col == 0 && value.IsNull()) {
-				break;
-			}
-		}
-		if (arguments.size() < args.ColumnCount()) {
-			result.SetValue(row, Value(result.GetType()));
-			continue;
 		}
 		StringUtil::Trim(arguments[0]);
 		if (arguments[0].empty()) {

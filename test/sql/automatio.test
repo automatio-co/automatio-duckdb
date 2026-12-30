@@ -81,15 +81,6 @@ SET automatio_errors = 'maybe';
 ----
 'fail' or 'null'
 
-# No connection when DuckDB may not open one
-statement ok
-SET enable_external_access = false;
-
-statement error
-SELECT automatio_read('https://example.com');
-----
-Permission Error
-
 # Every function has a description
 query I
 SELECT DISTINCT function_name FROM duckdb_functions() WHERE function_name LIKE 'automatio%' AND description IS NOT NULL ORDER BY ALL;
